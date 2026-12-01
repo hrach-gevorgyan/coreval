@@ -1,3 +1,14 @@
+# coreval (development version)
+
+* Follows the November 2026 fixes to CORE 1.0's engine. A RELREC record whose
+  --GRPID or --LNKID is blank is no longer related to the other blank ones, and
+  a partner row with a blank IDVARVAL relates nothing. When SUPP repeats a
+  qualifier for one record, the largest value is used, as 1.0 does. A child
+  record's IDVARVAL of "1" now finds a parent whose text key is "01".
+* Three tests compared text columns with their attributes and failed under the
+  coming haven release, which attaches a `haven_meta` attribute to every column.
+  Results are unchanged.
+
 # coreval 0.4.0
 
 This release follows CORE 1.0, which moved the SDTM rules to Verisian's

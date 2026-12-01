@@ -361,6 +361,46 @@ test_that("apply_relrec_match joins the group-level pattern (both IDVARVAL blank
   expect_equal(joined$data$.coreval_row_id, 2L)
 })
 
+relrec_core1 <- function(ae, fa, relrec) {
+  old <- .coreval_env$engine
+  on.exit(.coreval_env$engine <- old)
+  .coreval_env$engine <- "core1"
+  study <- list(datasets = list(
+    FA = list(data = fa, meta = NULL),
+    RELREC = list(data = relrec, meta = NULL)
+  ))
+  apply_relrec_match(list(data = ae, meta = NULL), study, "AE")$data
+}
+
+test_that("CORE 1.0 links no record whose group id is blank", {
+  ae <- data.table::data.table(STUDYID = "S", USUBJID = "1", AESEQ = c(1, 2), AEGRPID = c("G1", ""))
+  fa <- data.table::data.table(STUDYID = "S", USUBJID = "1", FASEQ = c(10, 11), FAGRPID = c("G1", ""))
+  relrec <- data.table::data.table(
+    STUDYID = "S", RDOMAIN = c("AE", "FA"), USUBJID = "1",
+    IDVAR = c("AEGRPID", "FAGRPID"), IDVARVAL = "", RELTYPE = "", RELID = "R1"
+  )
+  joined <- relrec_core1(ae, fa, relrec)
+  expect_equal(joined$.coreval_row_id, 1L)
+  expect_equal(joined$RELREC.FASEQ, 10)
+})
+
+test_that("CORE 1.0 reads a partner's IDVARVAL only when this side's is set", {
+  ae <- data.table::data.table(STUDYID = "S", USUBJID = "1", AESEQ = c(1, 2), AEGRPID = c("G1", "G2"))
+  fa <- data.table::data.table(STUDYID = "S", USUBJID = "1", FASEQ = c(1, 2, 3), FAGRPID = c("", "G1", "G2"))
+  # This side set, partner blank: the partner names no record.
+  relrec <- data.table::data.table(
+    STUDYID = "S", RDOMAIN = c("AE", "FA"), USUBJID = "1",
+    IDVAR = c("AEGRPID", "FAGRPID"), IDVARVAL = c("G1", ""), RELTYPE = "", RELID = "R1"
+  )
+  expect_equal(nrow(relrec_core1(ae, fa, relrec)), 0L)
+  # This side blank, partner set: the IDVAR columns are joined and the
+  # partner's IDVARVAL is not read.
+  relrec$IDVARVAL <- c("", "G1")
+  joined <- relrec_core1(ae, fa, relrec)
+  expect_equal(joined$.coreval_row_id, c(1L, 2L))
+  expect_equal(joined$RELREC.FASEQ, c(2, 3))
+})
+
 test_that("a matched column the rule references as \"<Name>.<col>\" is prefixed even without a collision", {
   # The reference engine prefixes the columns a rule NAMES, collision or
   # not (dataset_preprocessor.py builds referenced_targets from the rule's
@@ -431,6 +471,21 @@ test_that("the child match joins to each row's own RDOMAIN parent", {
   expect_equal(d$AGE[3], 50L)
   # RDOMAIN naming a dataset the study does not have leaves the row alone.
   expect_true(is.na(d$AETERM[4]))
+})
+
+test_that("a 1.0 Child join reads IDVARVAL as a number against a text parent column", {
+  old <- .coreval_env$engine
+  on.exit(.coreval_env$engine <- old)
+  .coreval_env$engine <- "core1"
+  child <- list(data = data.table::data.table(
+    STUDYID = "S", RDOMAIN = "AE", USUBJID = "1", IDVAR = "AESPID", IDVARVAL = c("1", "X", "2")
+  ), meta = NULL)
+  ae <- list(data = data.table::data.table(
+    STUDYID = "S", DOMAIN = "AE", USUBJID = "1", AESPID = c("01", "X"), AETERM = c("One", "Ex")
+  ), meta = NULL)
+  study <- list(datasets = list(AE = ae))
+  joined <- apply_child_match(child, study, c("STUDYID", "USUBJID", "IDVAR", "IDVARVAL"))
+  expect_equal(joined$data$AETERM, c("One", "Ex", NA))
 })
 
 test_that("the child match leaves the caller's dataset untouched", {
@@ -795,6 +850,32 @@ test_that("a 1.0 SUPP merge links as supp.py does", {
   expect_equal(apply_supp_match(ae, supp("AE"))$data$X, c("v", NA))
   # DOMAIN to RDOMAIN is one.
   expect_true(all(is.na(apply_supp_match(ae, supp("CM"))$data$X)))
+})
+
+test_that("a 1.0 SUPP merge takes the largest of several values for one record", {
+  old <- .coreval_env$engine
+  on.exit(.coreval_env$engine <- old)
+  .coreval_env$engine <- "core1"
+  ae <- list(data = data.table::data.table(STUDYID = "S", DOMAIN = "AE", USUBJID = c("A", "B"),
+                                           AESEQ = 1, AESPID = "X1"), meta = NULL)
+  supp <- function(idvar, idvarval, qval) {
+    list(data = data.table::data.table(STUDYID = "S", RDOMAIN = "AE", USUBJID = c("A", "A", "B", "B")[seq_along(qval)],
+                                       IDVAR = idvar, IDVARVAL = idvarval, QNAM = "COLA", QVAL = qval), meta = NULL)
+  }
+  # "1.0" and "1" name the same record; the larger value wins, not the first.
+  s <- supp("AESEQ", c("1", "1", "1.0", "1"), c("VAL1", "VAL2", "VAL3", "VAL4"))
+  expect_equal(apply_supp_match(ae, s)$data$COLA, c("VAL2", "VAL4"))
+  # Reached through two IDVARs, the one sorting last overwrites the other,
+  # whichever comes first in the file.
+  s <- supp(c("AESEQ", "AESPID"), c("1", "X1"), c("FROM_SEQ", "FROM_SPID"))
+  expect_equal(apply_supp_match(ae, s)$data$COLA, c("FROM_SPID", NA))
+  s$data <- s$data[2:1]
+  expect_equal(apply_supp_match(ae, s)$data$COLA, c("FROM_SPID", NA))
+  # SUPPDM, linked on the subject alone.
+  dm <- list(data = data.table::data.table(STUDYID = "S", DOMAIN = "DM", USUBJID = "A"), meta = NULL)
+  suppdm <- list(data = data.table::data.table(STUDYID = "S", RDOMAIN = "DM", USUBJID = "A", IDVAR = "",
+                                               IDVARVAL = "", QNAM = "CRACE", QVAL = c("ASIAN", "WHITE")), meta = NULL)
+  expect_equal(apply_supp_match(dm, suppdm)$data$CRACE, "WHITE")
 })
 
 test_that("a 1.0 rule stops when its left-joined dataset is absent", {

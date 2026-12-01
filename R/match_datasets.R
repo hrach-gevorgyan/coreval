@@ -238,7 +238,20 @@ apply_supp_match <- function(dataset, supp_dataset) {
            " has the name of a variable the parent dataset already has", call. = FALSE)
     }
   }
-  for (iv in unique(idvar_of)) {
+  ivs <- unique(idvar_of)
+  if (core1) {
+    # Several SUPP records giving one QNAM for one parent record: 1.0 takes
+    # MAX(QVAL), and runs the IDVARs in sorted order, a later one overwriting
+    # an earlier where both reach the record (supp.py, _update_query). The
+    # first-match lookups below take the largest value once sorted this way.
+    # PostgreSQL's MAX follows the database's collation; this is the C order,
+    # which agrees for the upper-case values SDTM uses.
+    ord <- order(as.character(supp$QVAL), decreasing = TRUE, na.last = TRUE, method = "radix")
+    supp <- supp[ord]
+    idvar_of <- idvar_of[ord]
+    ivs <- sort(ivs, method = "radix")
+  }
+  for (iv in ivs) {
     pivoted <- pivot_supp_dataset(supp[idvar_of == iv])
     keys <- intersect(intersect(static_keys, names(left)), names(pivoted))
     left_key <- lapply(keys, function(k) key_text(left[[k]]))
@@ -275,9 +288,12 @@ apply_supp_match <- function(dataset, supp_dataset) {
       # record (differing in SPDEVID, or in how IDVARVAL is written) each carry
       # some of its QNAMs, and taking the first row lost the other's.
       holds <- which(!is.na(pivoted[[q]]))
+      if (core1) {
+        holds <- holds[order(as.character(pivoted[[q]][holds]), decreasing = TRUE, method = "radix")]
+      }
       vals <- pivoted[[q]][holds][match(left_str, right_str[holds])]
       if (q %in% names(left)) {
-        vals <- ifelse(is.na(left[[q]]), vals, left[[q]])
+        vals <- if (core1) ifelse(is.na(vals), left[[q]], vals) else ifelse(is.na(left[[q]]), vals, left[[q]])
       }
       data.table::set(left, j = q, value = vals)
     }
@@ -469,6 +485,9 @@ apply_child_match <- function(dataset, study, keys) {
     if (use_iv) {
       as_written[length(k) + 1L] <- FALSE
     }
+    # IDVARVAL against a text parent column ("01" vs "1") is compared as
+    # numbers where both read as numbers (child.py, numeric_aware_key_sql).
+    numeric_iv <- core1 & !as_written
     key_of <- function(x, numeric, exact) {
       if (exact && !is.numeric(x) && !numeric) sub(" +$", "", as.character(x)) else key_text(x, numeric = numeric)
     }
@@ -482,7 +501,7 @@ apply_child_match <- function(dataset, study, keys) {
       right_key <- data.table::as.data.table(
         lapply(seq_along(right_cols), function(i) {
           x <- p_data[[right_cols[[i]]]]
-          key_of(x, is.numeric(x), as_written[[i]])
+          key_of(x, is.numeric(x) || numeric_iv[[i]], as_written[[i]])
         })
       )
       data.table::setnames(right_key, paste0("k", seq_along(right_cols)))
@@ -490,7 +509,7 @@ apply_child_match <- function(dataset, study, keys) {
       # IDVARVAL is text; against a numeric parent key it is read as a number.
       left_key <- data.table::as.data.table(
         lapply(seq_along(left_cols), function(i) {
-          key_of(sub[[left_cols[[i]]]], is.numeric(p_data[[right_cols[[i]]]]), as_written[[i]])
+          key_of(sub[[left_cols[[i]]]], is.numeric(p_data[[right_cols[[i]]]]) || numeric_iv[[i]], as_written[[i]])
         })
       )
       data.table::setnames(left_key, paste0("k", seq_along(left_cols)))
@@ -928,6 +947,12 @@ apply_relrec_match <- function(dataset, study, current_domain) {
       }
       rows_for(left_index[[m$IDVAR]],
                key_text(m$IDVARVAL, numeric = is.numeric(left[[m$IDVAR]])))
+    } else if (engine_is_core1()) {
+      # A record with a blank --GRPID/--LNKID is in no group, so CORE 1.0
+      # links it to nothing (relrec.py, _build_union_parts). Blank used to
+      # pair with blank, relating every such record to every other one.
+      group <- key_text(left[[m$IDVAR]])
+      which(!is.na(group) & nzchar(group))
     } else {
       seq_len(nrow(left))
     }
@@ -969,8 +994,16 @@ apply_relrec_match <- function(dataset, study, current_domain) {
         right_cache[[partner_domain]]$keys[[p$IDVAR]] <- index_of(key_text(right[[p$IDVAR]]))
       }
       right_index <- right_cache[[partner_domain]]$keys[[p$IDVAR]]
+      # CORE 1.0 decides by this side's IDVARVAL alone: set, the partner's
+      # IDVARVAL names the related record, and a blank one names none; blank,
+      # the two IDVAR columns are joined and the partner's IDVARVAL is not
+      # read (relrec.py, _build_union_parts).
+      by_value <- !is_blank(m$IDVARVAL)
+      if (engine_is_core1() && by_value && is_blank(p$IDVARVAL)) {
+        next
+      }
       for (ri in qualifying_idx) {
-        key_val <- if (!is_blank(p$IDVARVAL)) {
+        key_val <- if (!is_blank(p$IDVARVAL) && (by_value || !engine_is_core1())) {
           key_text(p$IDVARVAL, numeric = is.numeric(right[[p$IDVAR]]))
         } else {
           key_text(left[[m$IDVAR]][ri], numeric = is.numeric(right[[p$IDVAR]]))

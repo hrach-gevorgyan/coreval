@@ -196,14 +196,30 @@ although all four are SDTM Model 2.0's POOLDEF variables. Its own CORE-000852 ru
 on the same study fails with "Dataset 'po' not found in schema". coreval skips
 the rule there.
 
-**CORE 1.0 relates every record through a RELREC row it cannot resolve.** Its RELREC
-join adds an IDVAR condition only for a variable the dataset has (relrec.py,
-`_build_union_parts`, the `has_column` checks), and ignores the partner's IDVARVAL
-when the record's own is blank. A RELREC row naming a variable its RDOMAIN lacks
-therefore relates every record of that subject to every partner record, and
-CORE-000744, CORE-000757, CORE-000766 and CORE-000767 report records nothing
-relates. coreval relates no record through such a row, since it identifies none.
-SDTM allows neither row, so only data with that error is affected.
+**CORE 1.0 links RELREC records only through values that name them.** Its RELREC
+join (relrec.py, `_build_union_parts`) decides by the record's own IDVARVAL. Set,
+the partner row's IDVARVAL names the related record, and a blank one names none.
+Blank, the two IDVAR columns are joined and the partner's IDVARVAL is not read,
+but a record whose --GRPID or --LNKID is blank is in no group and links to
+nothing. A row whose IDVAR names a variable its dataset lacks links nothing
+either. coreval does the same under 1.0. Before the engine's November 2026
+fixes (#693) blank group ids linked to each other and an unresolvable row linked
+every record of the subject. CDISC's engine still links blank to blank, and
+coreval keeps that for the rules it runs.
+
+**CORE 1.0 takes the largest value when SUPP repeats a qualifier.** Several SUPP
+records giving one QNAM for one parent record (also "1" beside "1.0") yield
+`MAX(QVAL)`, and IDVARs are applied in sorted order, a later one overwriting an
+earlier where both reach the record (supp.py, `_update_query`). coreval does the
+same under 1.0, sorting in C order; PostgreSQL's MAX follows the database
+collation, which agrees for the upper-case values SDTM uses. SDTM forbids the
+repeat, so only data with that error is affected.
+
+**CORE 1.0 reads a child's IDVARVAL as a number against a text parent column.**
+Its child merge keys both sides with `numeric_aware_key_sql`, so IDVARVAL "1"
+links to an AESPID of "01". coreval does the same under 1.0. Where IDVARVAL
+matches more than one parent record, the engine returns a row per parent and
+coreval keeps the first, which changes only how often a finding repeats.
 
 **`does_not_have_next_corresponding_record` mislines its answers.** It
 sorts by `ordering` alone, groups by `within`, and assigns the exploded
