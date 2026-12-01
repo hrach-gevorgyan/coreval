@@ -164,7 +164,7 @@ test_that("trailing tabs and line breaks are dropped from transport text", {
   on.exit(unlink(path))
   haven::write_xpt(data.frame(LBDTC = c("2018-02-20T06:00:00\t", "x\r\n", "ok ")), path,
                    version = 5, name = "LB")
-  expect_equal(read_sas_file(path)$LBDTC, c("2018-02-20T06:00:00", "x", "ok"))
+  expect_equal(as.vector(read_sas_file(path)$LBDTC), c("2018-02-20T06:00:00", "x", "ok"))
 })
 
 test_that("1.0's latest and earliest dates compare as ISO text (CORE-000238, CORE-000239)", {

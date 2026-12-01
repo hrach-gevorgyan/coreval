@@ -595,7 +595,7 @@ test_that("CORE 1.0 pairs blank text join keys, as `l.key = r.key` does", {
   study <- read_study(dir)
   spec <- list(Name = "DM", Keys = list("USUBJID"))
   joined <- in_core1(apply_match_dataset(study$datasets$AE, spec, study, "AE"))
-  expect_equal(joined$data$RFSTDTC, c("2024-01-01", "2024-02-01"))
+  expect_equal(as.vector(joined$data$RFSTDTC), c("2024-01-01", "2024-02-01"))
 })
 
 test_that("CORE 1.0 checks a value against a codelist's terms, not its text (CORE-002123)", {

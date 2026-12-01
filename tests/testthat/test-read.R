@@ -6,7 +6,7 @@ test_that("read_study reads a CORE test-case data/ directory", {
 
   dm <- study$datasets$DM
   expect_equal(nrow(dm$data), 3)
-  expect_equal(dm$data$SEX, c("M", "", "F"))
+  expect_equal(as.vector(dm$data$SEX), c("M", "", "F"))
   expect_equal(dm$data$AGE, c(45, NA, 7))
   expect_true(is.character(dm$data$SEX))
   expect_true(is.numeric(dm$data$AGE))
@@ -190,7 +190,7 @@ test_that("read_study reads a directory of XPT files with the same semantics", {
   dm <- study$datasets$DM
   expect_equal(nrow(dm$data), 3)
   # XPT has no character NA - both "" and NA round-trip to "".
-  expect_equal(dm$data$SEX, c("M", "", "F"))
+  expect_equal(as.vector(dm$data$SEX), c("M", "", "F"))
   # as.vector(), not as.numeric(): haven attaches a haven_meta attribute to
   # the columns it reads and both drop it, but as.numeric() would also pass
   # if AGE ever came back as text, which is a fault this test should catch.
