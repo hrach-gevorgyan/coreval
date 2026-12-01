@@ -45,6 +45,11 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="coreval-development-version">coreval (development version)<a class="anchor" aria-label="anchor" href="#coreval-development-version"></a></h2>
+<ul><li>Follows the November 2026 fixes to CORE 1.0’s engine. A RELREC record whose –GRPID or –LNKID is blank is no longer related to the other blank ones, and a partner row with a blank IDVARVAL relates nothing. When SUPP repeats a qualifier for one record, the largest value is used, as 1.0 does. A child record’s IDVARVAL of “1” now finds a parent whose text key is “01”.</li>
+<li>Three tests compared text columns with their attributes and failed under the coming haven release, which attaches a <code>haven_meta</code> attribute to every column. Results are unchanged.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.0" id="coreval-040">coreval 0.4.0<a class="anchor" aria-label="anchor" href="#coreval-040"></a></h2><p class="text-muted">CRAN release: 2026-11-11</p>
 <p>This release follows CORE 1.0, which moved the SDTM rules to Verisian’s repository. The full list of changes is in <code>docs/CHANGES-0.4.0.md</code> in the repository.</p>
 <div class="section level3">
