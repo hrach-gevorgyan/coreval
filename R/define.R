@@ -703,21 +703,47 @@ define_value_level <- function(doc, groups, item_defs) {
 #'   declares one for another standard, or names a release not bundled.
 #' @noRd
 ct_package_from_define <- function(study) {
+  hit <- ct_packages_from_define(study)
+  if (length(hit) == 0) NULL else hit[[1]]
+}
+
+#' Every bundled CT package a study's define.xml declares, newest first
+#'
+#' CORE 1.0 loads each CT standard a Define-XML 2.1 lists and, with no `-ct`,
+#' looks terms up in all of them (scripts/script_utils.py,
+#' `get_library_metadata_from_cache`; sql_operations/get_codelist_attributes.py,
+#' `_ct_version_filter`), so a term in any listed release is accepted.
+#'
+#' @param study Full study object.
+#' @return A character vector, empty when the define declares none bundled.
+#' @noRd
+ct_packages_from_define <- function(study) {
   standards <- study$define$ct_standards
   if (is.null(standards) || nrow(standards) == 0) {
-    return(NULL)
+    return(character(0))
   }
   product <- toupper(study$standard$product %||% NA_character_)
   family <- if (!is.na(product) && startsWith(product, "SEND")) "send" else "sdtm"
   rows <- standards[standards$publishing_set == family, ]
   if (nrow(rows) == 0) {
-    return(NULL)
+    return(character(0))
   }
   # Newest first, so a define citing several releases is read the same way the
   # TS reader resolves a disagreement rather than by document order.
   candidates <- sort(unique(rows$package), decreasing = TRUE)
-  hit <- candidates[candidates %in% ct_package_names()]
-  if (length(hit) == 0) NULL else hit[[1]]
+  candidates[candidates %in% ct_package_names()]
+}
+
+#' The CT packages a rule looks terms up in
+#'
+#' Under CORE 1.0, every release the define lists when the package came from
+#' the define; otherwise, and for CDISC's engine, the one study package.
+#'
+#' @param study Full study object.
+#' @return A character vector, or `NULL` when the study names none.
+#' @noRd
+study_ct_packages <- function(study) {
+  if (engine_is_core1() && length(study$define_ct_packages) > 0) study$define_ct_packages else study$ct_package
 }
 
 #' Which records a value-level where clause selects

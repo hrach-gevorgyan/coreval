@@ -158,7 +158,9 @@ releases: `SEX` gained `INTERSEX` and lost `UNDIFFERENTIATED`. Judging a study
 against a version it never declared would invent violations and hide real ones.
 So the version comes from the study's own TS (`TSVCDREF` names the publisher,
 `TSVCDVER` the version), failing that from the define.xml's `def:Standards`,
-and `ct_package` is the override for setting it by hand. With none of these,
+and `ct_package` is the override for setting it by hand. A define listing
+several releases gives a CORE 1.0 rule all of them, as that engine looks terms
+up in every release it loads; CDISC's rules use the newest. With none of these,
 those rules skip and say so. CDISC's engine does not guess either: without
 `-ct`, some of its terminology operations raise.
 

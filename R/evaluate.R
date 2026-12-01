@@ -1731,7 +1731,7 @@ build_value_check_against_library <- function(dataset, study, domain) {
          "Pass ct_package (see list_ct_packages())", call. = FALSE)
   }
   tbl <- ct_codelists()
-  rows <- tbl[tbl$package %in% study$ct_package, ]
+  rows <- tbl[tbl$package %in% study_ct_packages(study), ]
   pg_array <- function(terms) {
     terms <- sort(unique(terms[!is.na(terms)]), method = "radix")
     needs_quotes <- !nzchar(terms) | grepl('[{},"[:space:]]', terms) | grepl("\\", terms, fixed = TRUE) |

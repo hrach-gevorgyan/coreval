@@ -1619,9 +1619,14 @@ compute_operation <- function(op, study, current_domain, current_dataset, bindin
       }
       extended <- study$define$extended_terms %||%
         data.frame(name = character(0), codelist = character(0), value = character(0))
-      scalar_binding(define_extended_terms_in_ct(
-        extended, pkg[[1]], !isFALSE(op$case_sensitive)
-      ))
+      pkgs <- intersect(study_ct_packages(study), ct_package_names())
+      scalar_binding(if (length(pkgs) == 1) {
+        define_extended_terms_in_ct(extended, pkgs, !isFALSE(op$case_sensitive))
+      } else {
+        unique(unlist(lapply(pkgs, function(p) {
+          define_extended_terms_in_ct(extended, p, !isFALSE(op$case_sensitive))
+        }), use.names = FALSE))
+      })
     },
     # CORE 1.0's define_exdict_version_operation.py: the version of an
     # external dictionary the define cites (the first codelist naming it).
@@ -1887,10 +1892,15 @@ compute_operation <- function(op, study, current_domain, current_dataset, bindin
           stop("no bundled controlled terminology package named '", bundled, "'",
                call. = FALSE)
         }
+        bundled <- intersect(study_ct_packages(study), ct_package_names())
       }
-      per_row %||% scalar_binding(ct_package_attribute(
-        bundled, op$ct_attribute %||% "Term CCODE", op$ct_conditions
-      ))
+      per_row %||% scalar_binding(if (length(bundled) == 1) {
+        ct_package_attribute(bundled, op$ct_attribute %||% "Term CCODE", op$ct_conditions)
+      } else {
+        unique(unlist(lapply(bundled, function(p) {
+          ct_package_attribute(p, op$ct_attribute %||% "Term CCODE", op$ct_conditions)
+        }), use.names = FALSE))
+      })
     },
     # A lookup table written into the rule itself. Each entry is a record of
     # key columns plus `output`; the row's output is the one whose keys match.

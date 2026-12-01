@@ -5,6 +5,10 @@
   a partner row with a blank IDVARVAL relates nothing. When SUPP repeats a
   qualifier for one record, the largest value is used, as 1.0 does. A child
   record's IDVARVAL of "1" now finds a parent whose text key is "01".
+* When the terminology comes from a define.xml listing several releases, a
+  CORE 1.0 rule accepts a term found in any of them, as 1.0 does. It used to
+  check against the newest alone and could report a term the study's older
+  release allows.
 * Three tests compared text columns with their attributes and failed under the
   coming haven release, which attaches a `haven_meta` attribute to every column.
   Results are unchanged.

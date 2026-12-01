@@ -196,6 +196,18 @@ although all four are SDTM Model 2.0's POOLDEF variables. Its own CORE-000852 ru
 on the same study fails with "Dataset 'po' not found in schema". coreval skips
 the rule there.
 
+**CORE 1.0 accepts a term from any terminology release the define lists.** Given a
+Define-XML 2.1 and no `-ct`, it loads the package of every CT standard in
+`def:Standards` (scripts/script_utils.py), and `get_codelist_attributes`,
+`define_extended_terms_in_ct` and the `library_variable_ccode_values` column
+all look terms up in every loaded package (`_ct_version_filter`: "otherwise all
+loaded CT packages"). On a DM coding SEX as UNDIFFERENTIATED, which left the
+codelist in sdtmct-2023-12-15, CORE-002123 reports the record when the define
+lists only that release and nothing when it lists 2023-09-29 as well. coreval
+does the same under 1.0 when the terminology comes from the define. A
+`ct_package` given by hand, like `-ct`, is the only release used, and so is a
+release named in TS, which the engine does not read for this.
+
 **CORE 1.0 links RELREC records only through values that name them.** Its RELREC
 join (relrec.py, `_build_union_parts`) decides by the record's own IDVARVAL. Set,
 the partner row's IDVARVAL names the related record, and a blank one names none.

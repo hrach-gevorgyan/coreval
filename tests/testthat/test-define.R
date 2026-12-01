@@ -375,6 +375,43 @@ test_that("the CT package a Define-XML 2.1 declares is read, and matches the sta
   expect_null(ct_package_from_define(send))
 })
 
+test_that("a 1.0 rule accepts a term from any terminology release the define lists", {
+  skip_if_not_installed("xml2")
+  # SEX lost UNDIFFERENTIATED in sdtmct-2023-12-15. CORE 1.0 loads every CT
+  # standard a 2.1 define lists and looks terms up in all of them, so with the
+  # 2023-09-29 release listed too, CORE-002123 reports nothing.
+  study_with <- function(versions) {
+    dir <- tempfile("study_")
+    dir.create(dir)
+    haven::write_xpt(data.frame(STUDYID = "S", DOMAIN = "DM", USUBJID = c("1", "2"),
+                                SEX = c("UNDIFFERENTIATED", "F")), file.path(dir, "dm.xpt"))
+    writeLines(c(
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<ODM xmlns="http://www.cdisc.org/ns/odm/v1.3" xmlns:def="http://www.cdisc.org/ns/def/v2.1">',
+      '<Study OID="S"><MetaDataVersion OID="MDV.1" Name="v1" def:DefineVersion="2.1.0">',
+      '<def:Standards>',
+      '<def:Standard OID="STD.1" Name="SDTMIG" Type="IG" Version="3.2"/>',
+      sprintf('<def:Standard OID="CT.%d" Name="CDISC/NCI" Type="CT" PublishingSet="SDTM" Version="%s"/>',
+              seq_along(versions), versions),
+      '</def:Standards>',
+      '<ItemGroupDef OID="IG.DM" Name="DM" Domain="DM" Repeating="No">',
+      '<ItemRef ItemOID="IT.DM.SEX" OrderNumber="1" Mandatory="Yes"/>',
+      '</ItemGroupDef>',
+      '<ItemDef OID="IT.DM.SEX" Name="SEX" DataType="text"/>',
+      '</MetaDataVersion></Study></ODM>'
+    ), file.path(dir, "define.xml"))
+    dir
+  }
+  flagged <- function(versions) {
+    dir <- study_with(versions)
+    on.exit(unlink(dir, recursive = TRUE))
+    res <- check_study(read_study(dir), standard = "SDTMIG", version = "3.2")
+    unique(res$findings$USUBJID[res$findings$rule_id == "CORE-002123"])
+  }
+  expect_equal(flagged("2023-12-15"), "1")
+  expect_length(flagged(c("2023-09-29", "2023-12-15")), 0)
+})
+
 test_that("a define.xml that is present but unreadable says so, and is not read as absent", {
   skip_if_not_installed("xml2")
 

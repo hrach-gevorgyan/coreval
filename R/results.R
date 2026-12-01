@@ -651,7 +651,11 @@ check_study <- function(study, standard = NULL, version = NULL,
     # because it is the study's own statement about the data, where the define
     # describes the metadata that accompanies it; when TS is absent or cites no
     # CDISC version, the define is still a declaration and beats guessing.
-    study$ct_package <- ct_package_from_ts(study) %||% ct_package_from_define(study)
+    study$ct_package <- ct_package_from_ts(study)
+    if (is.null(study$ct_package)) {
+      study$define_ct_packages <- ct_packages_from_define(study)
+      study$ct_package <- ct_package_from_define(study)
+    }
   }
   # A folder with a define.xml and no datasets yet is checkable in part: the
   # rules comparing the define with what the study contains can run. With
