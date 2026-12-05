@@ -27,6 +27,8 @@ on:
         description: 'Unique ID. You can leave this empty.'
         type: string
 
+permissions: read-all
+
 jobs:
 
   setup:
