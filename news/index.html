@@ -47,6 +47,7 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="coreval-development-version">coreval (development version)<a class="anchor" aria-label="anchor" href="#coreval-development-version"></a></h2>
 <ul><li>Follows the November 2026 fixes to CORE 1.0’s engine. A RELREC record whose –GRPID or –LNKID is blank is no longer related to the other blank ones, and a partner row with a blank IDVARVAL relates nothing. When SUPP repeats a qualifier for one record, the largest value is used, as 1.0 does. A child record’s IDVARVAL of “1” now finds a parent whose text key is “01”.</li>
+<li>When the terminology comes from a define.xml listing several releases, a CORE 1.0 rule accepts a term found in any of them, as 1.0 does. It used to check against the newest alone and could report a term the study’s older release allows.</li>
 <li>Three tests compared text columns with their attributes and failed under the coming haven release, which attaches a <code>haven_meta</code> attribute to every column. Results are unchanged.</li>
 </ul></div>
     <div class="section level2">
