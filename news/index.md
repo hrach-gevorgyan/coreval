@@ -8,6 +8,12 @@
   When SUPP repeats a qualifier for one record, the largest value is
   used, as 1.0 does. A child record’s IDVARVAL of “1” now finds a parent
   whose text key is “01”.
+- Follows the December 2026 fixes to CORE 1.0’s engine. A subject listed
+  twice in DM is joined to its first DM record only, so its records are
+  no longer reported twice. CORE-000206 reads an IDVARVAL of “1.0” or
+  “01” as the number it is, and checks it against the column of the
+  parent RDOMAIN names. Six GENC country codes the list lacked (KOR,
+  PRK, MKD, SWZ, XKS, XWB) are now accepted.
 - When the terminology comes from a define.xml listing several releases,
   a CORE 1.0 rule accepts a term found in any of them, as 1.0 does. It
   used to check against the newest alone and could report a term the
