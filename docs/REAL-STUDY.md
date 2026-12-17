@@ -79,10 +79,9 @@ python tests/conformance/compare_pilot.py <out>/engine.json <out>
 
 | | |
 |---|---|
-| coreval | the commit that recorded this run, 5 November 2026; the same 507 rules came out the same way at `e987c78`, and again before the 0.4.0 release on 9 November 2026 |
+| coreval | the commit that recorded this run, 18 December 2026 |
 | Rules | verisianHQ/core-contributor `a3b4d0b08e45f44bcd1aafe16687aa76fe9680e3` |
-| Engine | verisianHQ/cdisc-rules-engine 1.0.0, `4a734105540a83f1df80d061df5049bd4b6bda4d` |
-| Time | coreval 33 s, engine 181 s, each the whole command, on the same machine |
+| Engine | verisianHQ/cdisc-rules-engine `04ca7b9287bf512dc558a744652fc731537ab432` |
 
 ## What came out
 
@@ -90,22 +89,20 @@ The engine reported on 507 rules:
 
 | | rules |
 |---|---|
-| Both tools agree, both found no problems | 338 |
-| Both tools agree, both found the same problems | 44 |
+| Both tools agree, both found no problems | 340 |
+| Both tools agree, both found the same problems | 45 |
 | The engine considered the rule not applicable | 114 |
-| Both found problems, on records that do not line up | 8 |
-| Only coreval found problems | 1 |
+| Both found problems, on records that do not line up | 7 |
 | Only the engine found problems | 1 |
-| The engine crashed | 1 |
 
-Every one of the 11 that differ has a known cause, below. None is coreval
+Every one of the 8 that differ has a known cause, below. None is coreval
 missing a problem the engine finds.
 
 ### Same findings, reported differently
 
-- **CORE-000206 and CORE-000701.** Every record the engine reports is among
-  coreval's (50,234 of 64,637, and 139,785 of 221,114). The engine stops at
-  50,000 findings per dataset; coreval keeps them all here.
+- **CORE-000701.** Every record the engine reports is among coreval's
+  (139,785 of 221,114). The engine stops at 50,000 findings per dataset;
+  coreval keeps them all here.
 - **CORE-000867.** Leading blanks in text: the same padded values, 50,292
   against 64,695, with the same 50,000 cap. The records do not line up because
   the engine numbers them after its own sort.
@@ -114,37 +111,25 @@ missing a problem the engine finds.
   the same longest value and declared length on each. The engine numbers rows
   within that table, coreval reports the dataset's first record, so the pairing
   by record finds none in common.
-- **CORE-002084.** One study-level finding each, numbered differently.
+- **CORE-002084 and CORE-002056.** One study-level finding each, with the
+  same value. The engine files it under the first dataset, coreval under the
+  study.
 
 ### Where the engine is wrong
 
-- **CORE-000542** (a numeric `--STRESC` must match `--STRESN`). The engine
-  reports 9,334 records and coreval 24, all 24 among the engine's. The other
-  9,310 are conversion noise in transport-file numbers: `LBSTRESC` `8.55`
-  against `LBSTRESN` read as `8.549999999999999`. coreval rounds numbers from
-  XPT and SAS files to 15 significant digits.
-- **CORE-000168.** The same noise: the visit number 9.3 is read as
-  9.2999999999999989 in LB and 9.3000000000000007 in SV, so the engine reports
-  250 lab records whose visit exists.
+- **CORE-000168.** Conversion noise in transport-file numbers: the visit
+  number 9.3 is read as 9.2999999999999989 in LB and 9.3000000000000007 in SV,
+  so the engine reports 250 lab records whose visit exists.
 - **CORE-000270** (a planned visit must be one TV lists). Both report the
   same 1,450 records; coreval reports 250 more, all in LB, with visit numbers
   1.2, 1.3, 4.2 and 9.3, which TV does not list. They are stored with the same
   noise (1.2000000000000002), and the engine compares visit numbers exactly
   when it pairs records up, so it never reaches them.
-- **CORE-002056 and CORE-000550.** The engine looks the Trial Design class up
-  under the name "TRIAL DESIGN MODEL", which its Library tables do not use.
-  Running its own lookup function on that name returns nothing. CORE-002056
-  therefore finds no trial design datasets where the pilot has five, and
-  CORE-000550 crashes with "Class metadata is not found".
 
 ### Where coreval was wrong, and is fixed
 
 This comparison found these, none reachable from the rules' own examples:
 
-- **Text against numbers.** For a 1.0 rule, `type_insensitive: true` means
-  compare as text, where coreval compared numbers. CORE-000206 reported nothing
-  where the engine reports 50,234 SUPP keys written `"       1"`. Fixed; the two
-  now agree.
 - **The wrong Library.** SDTMIG 3.2 was checked against the 3.4 Library, and
   SUPP datasets had no Library variables at all.
 - **A missing column read as text.** A condition naming a column the dataset

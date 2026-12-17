@@ -85,6 +85,30 @@ numeric_or_null <- function(x) {
   out
 }
 
+#' Write two operands as 1.0's numeric_aware_equals_sql compares them
+#'
+#' Where both sides of a row are numbers (as its NUMERIC_LITERAL_PATTERN reads
+#' them, after trimming), both are written as the same canonical number, so
+#' "1.0", " 1" and "01" meet 1. Any other row is left as written and compared
+#' as text, untrimmed.
+#'
+#' @param a,b Character vectors of one length.
+#' @return `list(a, b)`.
+#' @noRd
+numeric_aware_pair <- function(a, b) {
+  pattern <- "^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$"
+  as_number <- function(x) {
+    t <- trimws(x)
+    ifelse(!is.na(t) & grepl(pattern, t), suppressWarnings(as.numeric(t)), NA_real_)
+  }
+  na <- as_number(a)
+  nb <- as_number(b)
+  both <- !is.na(na) & !is.na(nb)
+  a[both] <- number_text(na[both])
+  b[both] <- number_text(nb[both])
+  list(a, b)
+}
+
 #' Build a scalar/vector comparison operator from a two-argument comparator
 #' @param fn Function of `(target, value)` returning a logical vector.
 #' @param set_fn Row-wise comparator used when either operand is set-valued.
@@ -116,9 +140,9 @@ compare_op <- function(fn, set_fn = NULL) {
     # -1.234 unreported. So for a 1.0 rule, a mixed pair compares by value.
     #
     # CORE 1.0 reads the flag differently (equal_to_operator.py): `numeric`
-    # casts both sides to numbers, but `true` casts both to TEXT. So for a 1.0
-    # rule an IDVARVAL of "01" or "   2" differs from the parent's AESEQ of 1
-    # or 2 (CORE-000206), where comparing by value called them equal.
+    # casts both sides to numbers, but `true` casts both to TEXT, so "01"
+    # differs from 1. Against the column each row names it reads numbers as
+    # numbers (below).
     # CDISC's engine has taken `numeric` too, since its 1.0.0
     # (_check_equality): numbers where both sides are, as-is otherwise.
     core1 <- engine_is_core1()
@@ -142,6 +166,15 @@ compare_op <- function(fn, set_fn = NULL) {
       as_text <- function(x) if (is.numeric(x)) target_text(x) else as.character(x)
       target <- as_text(target)
       value <- as_text(value)
+      # Against the column each row names, 1.0 compares as numbers where both
+      # sides read as one and as text otherwise (numeric_aware_equals_sql in
+      # _check_equality_reference, since its December 2026 fixes), so an
+      # IDVARVAL of "1.0" or "01" is the parent's AESEQ of 1 there.
+      if (isTRUE(ctx$condition$value_is_reference)) {
+        both <- numeric_aware_pair(target, value)
+        target <- both[[1]]
+        value <- both[[2]]
+      }
     } else if (core1 && identical(type_insensitive, "numeric")) {
       target <- numeric_or_null(target)
       value <- numeric_or_null(value)

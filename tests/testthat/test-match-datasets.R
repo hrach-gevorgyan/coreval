@@ -655,12 +655,55 @@ test_that("a parent key written with padding still finds its record", {
   cdisc <- coreval:::.coreval_env$data$cdisc_originals[["CORE-000206"]]
   out <- coreval:::run_rule_on_domain(cdisc, study, "SUPPLB")
   expect_false(any(out$violations))
-  # CORE 1.0's compares it as text once joined (type_insensitive: true is a
-  # text cast there), and reports the padding: Verisian's engine reports the
-  # pilot's "       1" rows the same way.
+  # CORE 1.0's reads numbers as numbers against the column a row names
+  # (numeric_aware_equals_sql), so the padding is no difference there either.
   core1 <- coreval:::.coreval_env$data$rules[["CORE-000206"]]
   out <- coreval:::run_rule_on_domain(core1, study, "SUPPLB")
-  expect_equal(out$violations, c(TRUE, TRUE))
+  expect_equal(out$violations, c(FALSE, FALSE))
+})
+
+test_that("CORE-000206 under 1.0 reads IDVARVAL as a number and the parent's own column", {
+  old <- .coreval_env$engine
+  on.exit(.coreval_env$engine <- old)
+  .coreval_env$engine <- "core1"
+  rule <- coreval:::.coreval_env$data$rules[["CORE-000206"]]
+  study <- list(
+    datasets = list(
+      AE = list(data = data.table::data.table(STUDYID = "S1", DOMAIN = "AE", USUBJID = "S1-1",
+                                              AESEQ = c(1, 2)), meta = NULL),
+      QS = list(data = data.table::data.table(STUDYID = "S1", DOMAIN = "QS", USUBJID = "S1-1",
+                                              QSSEQ = 1:2, VISITNUM = c(2, 3)), meta = NULL),
+      # CO carries a VISITNUM of its own, which is not the one IDVAR names.
+      CO = list(data = data.table::data.table(
+        STUDYID = "S1", DOMAIN = "CO", USUBJID = "S1-1", COSEQ = 1:5,
+        RDOMAIN = c("AE", "AE", "AE", "QS", "QS"),
+        IDVAR = c("AESEQ", "AESEQ", "AESEQ", "VISITNUM", "VISITNUM"),
+        IDVARVAL = c("1.0", "02", "x", "3", "9"), VISITNUM = 9
+      ), meta = NULL)
+    ),
+    standard = list(product = "SDTMIG", version = "3.4")
+  )
+  out <- coreval:::run_rule_on_domain(rule, study, "CO")
+  # "1.0" and "02" are AESEQ 1 and 2; "x" is no number and names no record.
+  # IDVARVAL "3" is QS's VISITNUM, not CO's own 9; "9" is not.
+  expect_equal(out$violations, c(FALSE, FALSE, TRUE, FALSE, TRUE))
+})
+
+test_that("CORE 1.0 joins only a subject's first DM record", {
+  old <- .coreval_env$engine
+  on.exit(.coreval_env$engine <- old)
+  ae <- list(data = data.table::data.table(USUBJID = c("A", "B")), meta = NULL)
+  dm <- list(data = data.table::data.table(USUBJID = c("A", "B", "B"), RFSTDTC = c("2024-01", "2024-02", "2024-03")),
+             meta = NULL)
+  study <- list(datasets = list(AE = ae, DM = dm))
+  spec <- list(Name = "DM", Keys = list("USUBJID"))
+  .coreval_env$engine <- "core1"
+  joined <- apply_match_dataset(ae, spec, study, "AE")
+  expect_equal(joined$data$RFSTDTC, c("2024-01", "2024-02"))
+  # Any other dataset keeps every pair.
+  study$datasets$EX <- dm
+  joined <- apply_match_dataset(ae, list(Name = "EX", Keys = list("USUBJID")), study, "AE")
+  expect_equal(joined$data$RFSTDTC, c("2024-01", "2024-02", "2024-03"))
 })
 
 # A small study written as transport files, checked the way a user checks one.
@@ -746,11 +789,9 @@ test_that("SUPP qualifiers join whatever way the record key is written", {
     )
     result <- check_study(dir, standard = "SDTMIG")
     expect_equal(rule_records(result, "CORE-000597"), c(1L, 2L), info = case$idvarval)
-    # CORE 1.0's CORE-000206 joins by number but then compares the key as
-    # text, so it reports a key written any other way than the parent's
-    # number is, and only that.
-    expected <- if (identical(case$idvarval, "100000")) integer(0) else c(1L, 2L)
-    expect_equal(rule_records(result, "CORE-000206"), expected, info = case$idvarval)
+    # CORE 1.0's CORE-000206 compares the key as a number too, so none is
+    # reported however it is written.
+    expect_equal(rule_records(result, "CORE-000206"), integer(0), info = case$idvarval)
     unlink(dir, recursive = TRUE)
   }
 })

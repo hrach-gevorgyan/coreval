@@ -755,6 +755,14 @@ apply_match_dataset <- function(dataset, spec, study, current_domain, rule = NUL
     }
   }
 
+  # CORE 1.0 joins only the first DM record of each subject, in file order,
+  # when it matches DM on USUBJID (join.py, `unique_right`), so a subject
+  # listed twice in DM does not report each record twice. Other joins keep
+  # every pair.
+  if (engine_is_core1() && identical(toupper(match_name), "DM") && "USUBJID" %in% key_spec$right) {
+    right <- right[!duplicated(right, by = keys)]
+  }
+
   # Only stamp row ids on the first join in a chain - a second Match
   # Datasets entry must keep pointing back to the ORIGINAL row, not to the
   # first join's already-exploded rows.

@@ -472,12 +472,15 @@ test_that("a grouping column written as a template is the dataset's own, and a s
   expect_equal(binding$group_cols, c("USUBJID", "EGTESTCD"))
 })
 
-test_that("type_insensitive: true compares as text for a CORE 1.0 rule (CORE-000206)", {
-  supp <- data.table::data.table(IDVAR = "XXSEQ", XXSEQ = 1, IDVARVAL = c("1", "01", "1.0", " 1"))
+test_that("type_insensitive: true reads numbers against the column a row names (CORE-000206)", {
+  supp <- data.table::data.table(IDVAR = "XXSEQ", XXSEQ = 1, IDVARVAL = c("1", "01", "1.0", " 1", "1x"))
   study <- one_dataset(supp)
   check <- list(name = "IDVARVAL", operator = "not_equal_to", value = "IDVAR",
                 value_is_reference = TRUE, type_insensitive = TRUE)
-  expect_equal(evaluate_rule(core1_rule(check), study, "XX"), c(FALSE, TRUE, TRUE, TRUE))
+  # 1.0 compares as numbers where both sides are (numeric_aware_equals_sql),
+  # as text otherwise.
+  expect_equal(evaluate_rule(core1_rule(check), study, "XX"), c(FALSE, FALSE, FALSE, FALSE, TRUE))
+  study <- one_dataset(supp[1:4])
   # CDISC's engine compares the numbers.
   expect_equal(evaluate_rule(list(check = check), study, "XX"), c(FALSE, FALSE, FALSE, FALSE))
 })

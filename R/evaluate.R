@@ -230,9 +230,25 @@ resolve_condition_value <- function(condition, dataset, domain, bindings = list(
       # "1e+05": a 1.0 rule may compare the two sides as text.
       out[idx] <- target_text(dataset$data[[found[i]]][idx])
     }
+    # On a child merged onto its parents, 1.0 reads the column a row names from
+    # the parent its RDOMAIN names where that parent's copy was kept apart
+    # (QS.VISITNUM), not the bare name, which is the child's own
+    # (_referenced_columns in equal_to_operator.py).
+    no_column <- is.na(found[match(per_row_names, named)])
+    rdomain <- if (core1) dataset$data[["RDOMAIN"]]
+    if (!is.null(rdomain)) {
+      qualified <- paste0(toupper(as.character(rdomain)), ".", toupper(per_row_names))
+      named_q <- unique(qualified)
+      found_q <- cols[match(named_q, toupper(cols))]
+      for (i in which(!is.na(found_q))) {
+        idx <- which(qualified == named_q[i])
+        out[idx] <- target_text(dataset$data[[found_q[i]]][idx])
+        no_column[idx] <- FALSE
+      }
+    }
     out <- as_per_row_value(out)
     if (core1) {
-      attr(out, "coreval_no_column") <- is.na(found[match(per_row_names, named)])
+      attr(out, "coreval_no_column") <- no_column
     }
     return(out)
   }

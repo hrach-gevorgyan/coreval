@@ -101,10 +101,13 @@ an inconvenient result was set aside.
     and the rule runs. A missing column in an Operation (grouping, filter,
     target) still skips it (ColumnNotFoundError).
 
-15. **CORE 1.0's `type_insensitive: true` is a text cast.** Only
-    `type_insensitive: numeric` compares numbers (equal_to_operator.py). So
-    an IDVARVAL of `"       1"` differs from the parent's sequence number 1,
-    though the join that found the parent compares numbers.
+15. **CORE 1.0's `type_insensitive: true` is a text cast, except against the
+    column a row names.** `type_insensitive: numeric` compares numbers
+    (equal_to_operator.py), and so, since the engine's December 2026 fixes,
+    does `value_is_reference`: where both sides read as numbers they are
+    compared as numbers (`numeric_aware_equals_sql`), so an IDVARVAL of
+    `"       1"` or `"1.0"` is the parent's sequence number 1. Anywhere else
+    `true` compares text, and `"01"` differs from 1.
 
 ## Metadata the engine reads, and from where
 
@@ -160,14 +163,13 @@ holding two elements with the same SESTDTC, swapping the two records, or reversi
 the file, changed which one 1.0 reported (CORE-000527), in no consistent direction.
 coreval breaks the tie by file order, so its answer can be reproduced.
 
-**CORE 1.0 reads a codelist of several codes as one invalid code (CORE-000929).** It
+**CORE 1.0 checks a codelist of several codes code by code (CORE-000929).** It
 stores a define variable's codelist codes as one comma-joined text
-(metadata/store.py, `format_metadata_dict`) and asks whether that text is among the
-DOMAIN codes (is_contained_by_operator.py, `IN`). Any codelist with more than one
-term is reported, even when every term is valid: on a define whose RELREC RDOMAIN
-codelist holds AE, DS, DD and FA, 1.0 reports RELREC record 3. coreval requires every
-code to be a DOMAIN code, which gives 1.0's answer for a single code and for any
-codelist holding an invalid one.
+(metadata/store.py, `format_metadata_dict`) and splits it again
+(is_contained_by_operator.py, `_handle_comma_joined_target`): the codelist passes
+when every code is a DOMAIN code. Before the engine's December 2026 fixes it
+compared the whole text, and reported a RELREC RDOMAIN codelist of AE, DS, DD and
+FA. coreval requires every code to be a DOMAIN code.
 
 **The Library gives SUPPQUAL no roles before SDTMIG 3.3.** Its SUPPQUAL variables
 carry a role from 3.3 on, and none in 3.1.2, 3.1.3 or 3.2. CORE-001081 compares the
@@ -181,13 +183,13 @@ define names is missing from the data, the whole rule fails. CORE-002002 asks
 exactly whether --TESTCD is missing, and reports nothing on that case; coreval
 skips it with the reason.
 
-**CORE 1.0 orders a dataset of no known domain against an empty list.** For a
-domain the declared SDTMIG version does not define and whose topic variable gives
-no class (DI, SJ, TP, TT under 3.4), its `get_column_order_from_library` returns an
-empty order without consulting the Model, and `is_not_ordered_subset_of` against an
-empty list is always true. CORE-000852 reports such a dataset as out of order even
-when its columns follow SDTM Model 2.0 exactly. coreval skips it: there is no
-order to compare against.
+**CORE 1.0 skips a dataset of no known domain.** For a domain the declared
+SDTMIG version does not define and whose topic variable gives no class, its
+Library and Model lookups raise `UnknownDomainError`, and CORE-000550,
+CORE-000852 and CORE-001082 are skipped for that dataset. Before the engine's
+December 2026 fixes it ordered such a dataset against an empty list and
+reported it. coreval skips the same rules there, and reports it under
+CORE-002040 as a custom domain of no known class, as 1.0 does.
 
 **CORE 1.0 reads pooldef.xpt as domain PO.** It derives a domain from the first two
 letters of a file name, so `get_model_column_order` finds no Model list for "PO",
@@ -232,6 +234,18 @@ Its child merge keys both sides with `numeric_aware_key_sql`, so IDVARVAL "1"
 links to an AESPID of "01". coreval does the same under 1.0. Where IDVARVAL
 matches more than one parent record, the engine returns a row per parent and
 coreval keeps the first, which changes only how often a finding repeats.
+
+**CORE 1.0 reads the column IDVAR names from the parent RDOMAIN names.** Once a
+child is merged onto its parents, `value_is_reference` reads `QS.VISITNUM` for a
+row whose RDOMAIN is QS, and the bare name only where the parent has no column
+of its own under that name (equal_to_operator.py, `_referenced_columns`).
+coreval does the same.
+
+**CORE 1.0 joins only a subject's first DM record.** A Match Datasets join on DM
+by USUBJID takes the first DM record of each subject in file order
+(merges/join.py, `unique_right`), so a subject listed twice in DM is reported
+once, and judged by the first record's dates. Every other join keeps all pairs.
+coreval does the same under 1.0.
 
 **`does_not_have_next_corresponding_record` mislines its answers.** It
 sorts by `ordering` alone, groups by `within`, and assigns the exploded
