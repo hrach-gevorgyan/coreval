@@ -1,6 +1,6 @@
 # Changelog
 
-## coreval (development version)
+## coreval 0.4.1
 
 - Follows the November 2026 fixes to CORE 1.0’s engine. A RELREC record
   whose –GRPID or –LNKID is blank is no longer related to the other
@@ -18,9 +18,13 @@
   a CORE 1.0 rule accepts a term found in any of them, as 1.0 does. It
   used to check against the newest alone and could report a term the
   study’s older release allows.
+- A CSV value with a space before or after a number, such as ” 5”, is
+  read as text, so CORE-000867 can report it. Written without quotes it
+  used to be read as the number 5, and the coming data.table release
+  reads it that way quoted too.
 - Three tests compared text columns with their attributes and failed
-  under the coming haven release, which attaches a `haven_meta`
-  attribute to every column. Results are unchanged.
+  under haven 2.6.0, which attaches a `haven_meta` attribute to every
+  column. Results are unchanged.
 
 ## coreval 0.4.0
 
