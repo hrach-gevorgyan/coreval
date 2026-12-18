@@ -231,6 +231,20 @@ read_csv_dataset <- function(path) {
     dt
   }
   dt <- read()
+  # A column fread read as numbers stays text when any value carries a space
+  # around it: " 5" is text in a study, and CORE-000867 is the rule that looks
+  # for exactly that. data.table 1.18.6 kept a quoted " 5" as text but read an
+  # unquoted one as 5; its next release reads both as 5.
+  numeric_cols <- names(dt)[vapply(dt, is.numeric, logical(1))]
+  if (length(numeric_cols) > 0) {
+    text <- read(select = numeric_cols, colClasses = "character")
+    for (v in numeric_cols) {
+      x <- text[[v]]
+      if (any(!is.na(x) & x != trimws(x))) {
+        data.table::set(dt, j = v, value = x)
+      }
+    }
+  }
   # More values on every row than the header names: fread invents a name for
   # the extra column rather than stopping, but the values belong to no
   # variable, and which variable each was meant for cannot be known.

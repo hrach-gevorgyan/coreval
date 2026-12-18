@@ -492,6 +492,11 @@ test_that("a bare CSV keeps text that is not a plain number as text (CORE-000867
   expect_identical(dt$LBORRES, c(" 5", "6"))
   expect_identical(dt$X, c("0x1A", "1e3"))
   expect_identical(dt$N, c(1, 2.5))
+  # Unquoted, and whichever way data.table reads it.
+  writeLines(c("STUDYID,LBORRES,LBSEQ", "S, 5,1", "S,6,2"), f)
+  dt <- read_csv_dataset(f)
+  expect_identical(dt$LBORRES, c(" 5", "6"))
+  expect_true(is.numeric(dt$LBSEQ))
 })
 
 test_that("a one-column CSV with spaces in its values is read whole", {

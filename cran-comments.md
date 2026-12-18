@@ -1,65 +1,35 @@
 ## Submission
 
-Update to coreval, from 0.3.0 on CRAN to 0.4.0.
+Update to coreval, from 0.4.0 on CRAN to 0.4.1.
 
 ## Why this update
 
-On 3 November 2026 CDISC released CORE 1.0, its conformance rules engine. With
-it, the SDTM rules moved from CDISC's rules repository to one maintained by
-Verisian (verisianHQ/core-contributor), and they now run under a different
-engine whose semantics differ from the previous one in places. The rules CRAN's
-0.3.0 bundles for SDTM are the ones CDISC no longer maintains. This release
-checks an SDTM study with the CORE 1.0 rules, and keeps CDISC's rules for SEND,
-TIG and USDM, where CDISC still maintains them.
+The check results page shows ERRORs on most flavours since haven 2.6.0 reached
+CRAN on 2 December 2026 (Kurt Hornik's email of 4 December asks for a fix by
+9 January 2027). haven 2.6.0 attaches a `haven_meta` attribute to every column
+it reads, and three tests compared such a column with `expect_equal()` against
+a plain vector, so the attribute alone made them fail. They now compare the
+values. The package's results were never affected.
 
-It also fixes defects that made a check quietly report nothing, found by
-checking CDISC's pilot submission with this package and with CORE 1.0's own
-engine and comparing every finding. See NEWS.md for the full list.
+The update also follows two rounds of fixes to the CORE 1.0 engine that the
+bundled SDTM rules are written for; NEWS.md lists them.
 
-Some behaviour changes on purpose, each listed in NEWS.md:
-
-* `check_study()` and `check_dataset()` require `standard`, as CDISC's and
-  Verisian's engines do. Without it every standard's rules ran, and an SDTM
-  study was reported SEND and TIG problems. A call without it now stops with
-  an error that says what to add.
-* A folder holding a USDM study design document is checked only with
-  `usdm = TRUE`, because some of its rules take minutes on one file.
-* `standard = "TIG"` now needs the new `substandard` argument (`"SDTM"`,
-  `"SEND"` or `"ADaM"`), as CDISC's own engine requires; a TIG rule's use case
-  covers different datasets in each.
-* An SDTM study is checked with the CORE 1.0 rules. CDISC's SDTM rules that
-  CORE 1.0 does not carry run only with `include_deprecated = TRUE`.
-* `check_dataset()` skips, with a reason, rules about the whole study and rules
-  that read a dataset it was not given, where it used to answer them as if
-  that dataset were empty.
-* `check_dataset(x, domain = )` with a domain that contradicts the data's
-  DOMAIN column is refused.
-* The `rules_version` attribute names both rule repositories and their
-  commits.
-
-Nothing is deprecated and nothing is removed, though a call with no
-`standard` now has to name one. Input that was never valid and
-used to be accepted silently is now refused with an error that says what is
-wrong: a transport file holding more than one dataset, a Dataset-JSON file with
-neither rows nor a record count, and some CSV files with a row of the wrong
-length.
+Nothing is deprecated, removed or changed in the interface.
 
 ## Test environments
 
-* Local: Windows 11, R 4.6.1
+* Local: Windows 11, R 4.6.1, with haven 2.6.0
+* Local: the test suite against the development versions of data.table
+  (1.18.99), haven, jsonlite and testthat. It found one change ahead in
+  data.table's CSV reading, now handled.
 * win-builder: R-devel and R-release
 * GitHub Actions: ubuntu-latest, macOS, Windows (R release)
 
 ## R CMD check results
 
-Local, Windows 11, R 4.6.1: 0 errors | 0 warnings | 0 notes.
+Local, Windows 11, R 4.6.1, haven 2.6.0: 0 errors | 0 warnings | 0 notes.
 
-GitHub Actions, R release on ubuntu-latest, macOS and Windows: 0 errors | 0 warnings.
-
-win-builder, R-devel and R 4.6.2: 1 NOTE on each, the incoming-feasibility check.
-
-* "Verisian" is flagged as possibly misspelled. It is the name of the company
-  that maintains the CORE 1.0 rules repository, and is spelled correctly.
+win-builder, R-devel (2026-12-17 r91109) and R-release (4.6.2): Status OK.
 
 ## Notes for the reviewer
 
