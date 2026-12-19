@@ -41,11 +41,11 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/hrach-gevorgyan/coreval/blob/master/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/hrach-gevorgyan/coreval/blob/v0.4.1/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.4.1" id="coreval-041">coreval 0.4.1<a class="anchor" aria-label="anchor" href="#coreval-041"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.4.1" id="coreval-041">coreval 0.4.1<a class="anchor" aria-label="anchor" href="#coreval-041"></a></h2><p class="text-muted">CRAN release: 2026-12-18</p>
 <ul><li>Follows the November 2026 fixes to CORE 1.0’s engine. A RELREC record whose –GRPID or –LNKID is blank is no longer related to the other blank ones, and a partner row with a blank IDVARVAL relates nothing. When SUPP repeats a qualifier for one record, the largest value is used, as 1.0 does. A child record’s IDVARVAL of “1” now finds a parent whose text key is “01”.</li>
 <li>Follows the December 2026 fixes to CORE 1.0’s engine. A subject listed twice in DM is joined to its first DM record only, so its records are no longer reported twice. CORE-000206 reads an IDVARVAL of “1.0” or “01” as the number it is, and checks it against the column of the parent RDOMAIN names. Six GENC country codes the list lacked (KOR, PRK, MKD, SWZ, XKS, XWB) are now accepted.</li>
 <li>When the terminology comes from a define.xml listing several releases, a CORE 1.0 rule accepts a term found in any of them, as 1.0 does. It used to check against the newest alone and could report a term the study’s older release allows.</li>

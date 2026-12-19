@@ -2,6 +2,8 @@
 
 ## coreval 0.4.1
 
+CRAN release: 2026-12-18
+
 - Follows the November 2026 fixes to CORE 1.0’s engine. A RELREC record
   whose –GRPID or –LNKID is blank is no longer related to the other
   blank ones, and a partner row with a blank IDVARVAL relates nothing.
