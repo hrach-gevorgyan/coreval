@@ -32,5 +32,6 @@ jobs:
             echo "A real failure, or nothing to retry."
             exit 0
           fi
-          sleep 1200
+          # A shortage can last over an hour, so a quick retry lands inside it.
+          sleep 7200
           gh api -X POST "$RUN/rerun-failed-jobs"
