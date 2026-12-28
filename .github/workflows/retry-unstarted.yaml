@@ -1,0 +1,36 @@
+name: retry unstarted jobs
+
+# GitHub sometimes has no free macOS machine and cancels the job before it
+# starts, which marks the whole check as failed. This starts such jobs again.
+# A job that did start and then failed is a real failure and is left alone.
+
+on:
+  workflow_run:
+    workflows: [R-CMD-check]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - name: Re-run the jobs that never got a machine
+        run: |
+          jobs=$(gh api "$RUN/attempts/$ATTEMPT/jobs")
+          bad='[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]'
+          started=$(jq "$bad | map(select((.runner_name // \"\") != \"\")) | length" <<< "$jobs")
+          unstarted=$(jq "$bad | map(select((.runner_name // \"\") == \"\")) | length" <<< "$jobs")
+          echo "failed after starting: $started, never started: $unstarted"
+          if [ "$started" -gt 0 ] || [ "$unstarted" -eq 0 ]; then
+            echo "A real failure, or nothing to retry."
+            exit 0
+          fi
+          sleep 1200
+          gh api -X POST "$RUN/rerun-failed-jobs"
